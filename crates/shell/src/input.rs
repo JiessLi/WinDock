@@ -193,11 +193,22 @@ impl App {
 
     /// Keep a long settings list moving when its row is dragged near either end of the viewport.
     fn drag_island_order(&mut self, n: usize, x: f32, y: f32) {
-        let scroll = self.screens[n].surface(Slot::Sheet).and_then(|s| {
-            if !matches!(s.what, What::Settings(Page::Bar)) { return None; }
-            let body = s.page.out.body?.0.offset(s.rect.x, s.rect.y);
-            (y >= body.y - 8.0 && y <= body.bottom() + 8.0).then_some(if y < body.y + 26.0 { -18.0 } else if y > body.bottom() - 26.0 { 18.0 } else { 0.0 })
-        }).unwrap_or(0.0);
+        let scroll = self.screens[n]
+            .surface(Slot::Sheet)
+            .and_then(|s| {
+                if !matches!(s.what, What::Settings(Page::Bar)) {
+                    return None;
+                }
+                let body = s.page.out.body?.0.offset(s.rect.x, s.rect.y);
+                (y >= body.y - 8.0 && y <= body.bottom() + 8.0).then_some(if y < body.y + 26.0 {
+                    -18.0
+                } else if y > body.bottom() - 26.0 {
+                    18.0
+                } else {
+                    0.0
+                })
+            })
+            .unwrap_or(0.0);
         if scroll != 0.0 {
             let _ = self.screens[n].with(&self.st, self.motion, Slot::Sheet, |cx, s| {
                 let what = s.what.clone();
@@ -420,7 +431,18 @@ impl App {
                     self.squeeze(n, slot, true);
                 }
                 self.feel(n, slot, place, Some((x, y)));
-                Grab::Press { win: h, slot, place, label: spot.label.clone(), button, x, y, drag: spot.drag.clone(), order: spot.order_island.filter(|_| button == Button::Left && matches!(spot.act, Act::None)), take: spot.take }
+                Grab::Press {
+                    win: h,
+                    slot,
+                    place,
+                    label: spot.label.clone(),
+                    button,
+                    x,
+                    y,
+                    drag: spot.drag.clone(),
+                    order: spot.order_island.filter(|_| button == Button::Left && matches!(spot.act, Act::None)),
+                    take: spot.take,
+                }
             }
         };
     }
@@ -507,9 +529,7 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::IslandOrder(island, win) if win == h && button == Button::Left => {
-                let target = self.screens[n].hit(&self.st, x, y).and_then(|(slot, place)| {
-                    (slot == Slot::Sheet).then(|| self.screens[n].surface(slot)?.page.spot(place?)?.order_island).flatten()
-                });
+                let target = self.screens[n].hit(&self.st, x, y).and_then(|(slot, place)| (slot == Slot::Sheet).then(|| self.screens[n].surface(slot)?.page.spot(place?)?.order_island).flatten());
                 if let Some(target) = target {
                     self.set(|c| c.bar.move_island_to(island, target));
                 }

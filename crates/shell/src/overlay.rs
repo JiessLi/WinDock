@@ -350,7 +350,12 @@ impl Overlay {
             }
         }
         let bottom = st.cfg.bar.edge == Edge::Bottom;
-        let edge = match st.cfg.bar.edge { Edge::Bottom => (0.5, 1.0), Edge::Top => (0.5, 0.0), Edge::Left => (0.0, 0.5), Edge::Right => (1.0, 0.5) };
+        let edge = match st.cfg.bar.edge {
+            Edge::Bottom => (0.5, 1.0),
+            Edge::Top => (0.5, 0.0),
+            Edge::Left => (0.0, 0.5),
+            Edge::Right => (1.0, 0.5),
+        };
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         let size = (self.m.w as f32, self.m.h as f32);
         let first = self.bar.is_empty();
@@ -700,8 +705,11 @@ impl Overlay {
             let below = || {
                 let What::Island(i) = f.what else { return None };
                 self.to_the_edge(st, i, f.rect).contains(x, y).then(|| {
-                    if st.cfg.bar.edge.vertical() { (f.rect.w / 2.0, (y - f.rect.y).clamp(0.0, f.rect.h - 1.0)) }
-                    else { ((x - f.rect.x).min(f.rect.w - 1.0), f.rect.h / 2.0) }
+                    if st.cfg.bar.edge.vertical() {
+                        (f.rect.w / 2.0, (y - f.rect.y).clamp(0.0, f.rect.h - 1.0))
+                    } else {
+                        ((x - f.rect.x).min(f.rect.w - 1.0), f.rect.h / 2.0)
+                    }
                 })
             };
             let (lx, ly) = f.local(x, y).or_else(below)?;
@@ -746,10 +754,23 @@ impl Overlay {
     fn carry(&self, st: &State, motion: Motion, from: Option<f32>, which: impl Fn(Island) -> Option<bool>) -> Duration {
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         let x = from.unwrap_or(if st.cfg.bar.edge.vertical() { self.ctx.h / 2.0 } else { self.ctx.w / 2.0 });
-        let (dx, dy) = match st.cfg.bar.edge { Edge::Bottom => (0.0, 76.0), Edge::Top => (0.0, -76.0), Edge::Left => (-76.0, 0.0), Edge::Right => (76.0, 0.0) };
+        let (dx, dy) = match st.cfg.bar.edge {
+            Edge::Bottom => (0.0, 76.0),
+            Edge::Top => (0.0, -76.0),
+            Edge::Left => (-76.0, 0.0),
+            Edge::Right => (76.0, 0.0),
+        };
         let (dx, dy) = (dx * self.scale, dy * self.scale);
         // The pill alone comes out from below itself.
-        let far = |r: Rect| if self.alone { 0.0 } else if st.cfg.bar.edge.vertical() { (r.y - x).max(x - r.bottom()).max(0.0) } else { (r.x - x).max(x - r.right()).max(0.0) };
+        let far = |r: Rect| {
+            if self.alone {
+                0.0
+            } else if st.cfg.bar.edge.vertical() {
+                (r.y - x).max(x - r.bottom()).max(0.0)
+            } else {
+                (r.x - x).max(x - r.right()).max(0.0)
+            }
+        };
         let list: Vec<_> = self.bar.iter().filter_map(|(i, s)| Some((*i, s, &self.carriers.iter().find(|c| c.0 == *i)?.1, which(*i)?))).collect();
         let (first, last) = list.iter().map(|l| far(l.1.rect)).fold((f32::MAX, 0.0f32), |a, f| (a.0.min(f), a.1.max(f)));
         let mut longest = Duration::ZERO;
@@ -764,12 +785,22 @@ impl Overlay {
                 }
                 // What grows from less swings further, so the place of the pointer stands out.
                 let near = (1.0 - f / 600.0).max(0.0);
-                c.enter(Away { x: dx + if st.cfg.bar.edge.vertical() { 0.0 } else { pull }, y: dy + if st.cfg.bar.edge.vertical() { pull } else { 0.0 }, scale: 0.66 - 0.36 * near }, motion.emerge(near), after, motion.content_out())
+                c.enter(
+                    Away { x: dx + if st.cfg.bar.edge.vertical() { 0.0 } else { pull }, y: dy + if st.cfg.bar.edge.vertical() { pull } else { 0.0 }, scale: 0.66 - 0.36 * near },
+                    motion.emerge(near),
+                    after,
+                    motion.content_out(),
+                )
             } else {
                 // The furthest go first, the last one is where the pointer was.
                 let after = motion.wave((last - f) * 0.4);
                 longest = longest.max(after);
-                c.leave(Away { x: dx + if st.cfg.bar.edge.vertical() { 0.0 } else { pull * 0.6 }, y: dy + if st.cfg.bar.edge.vertical() { pull * 0.6 } else { 0.0 }, scale: 0.72 }, motion.sink(), after, motion.popover())
+                c.leave(
+                    Away { x: dx + if st.cfg.bar.edge.vertical() { 0.0 } else { pull * 0.6 }, y: dy + if st.cfg.bar.edge.vertical() { pull * 0.6 } else { 0.0 }, scale: 0.72 },
+                    motion.sink(),
+                    after,
+                    motion.popover(),
+                )
             };
         }
         longest + motion.popover()

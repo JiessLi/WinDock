@@ -269,7 +269,12 @@ impl Strip {
     }
     pub fn set(&self, m: &crate::util::Monitor, edge: Edge, width: i32) {
         let rc = strip_rect(m, edge, width);
-        let edge = match edge { Edge::Bottom => ABE_BOTTOM, Edge::Top => ABE_TOP, Edge::Left => ABE_LEFT, Edge::Right => ABE_RIGHT };
+        let edge = match edge {
+            Edge::Bottom => ABE_BOTTOM,
+            Edge::Top => ABE_TOP,
+            Edge::Left => ABE_LEFT,
+            Edge::Right => ABE_RIGHT,
+        };
         let hwnd = self.hwnd;
         ask(move || {
             let mut d = data(crate::util::hwnd(hwnd));

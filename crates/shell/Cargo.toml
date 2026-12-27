@@ -1,5 +1,5 @@
 [package]
-name = "smooth-shell"
+name = "windock-shell"
 description = "A shell for Windows 11: a floating bar of glass islands and a pill that turns into whatever you need"
 version.workspace = true
 edition.workspace = true
@@ -8,7 +8,7 @@ authors.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "smooth"
+name = "WinDock"
 path = "src/main.rs"
 
 [dependencies]

@@ -110,12 +110,15 @@ fn vertical_islands(st: &State, ctx: &mut Ctx) -> Vec<(Island, Rect)> {
     let margin = st.cfg.bar.rail_margin;
     let x = if st.cfg.bar.edge == Edge::Left { margin } else { ctx.w - margin - bar::RAIL_W };
     let mut y = ((ctx.h - total) / 2.0).max(MARGIN).round();
-    items.into_iter().map(|i| {
-        let h = bar::rail_height(st, i, ctx.apps, n);
-        let r = rect(x, y, bar::RAIL_W, h);
-        y += h + GAP;
-        (i, r)
-    }).collect()
+    items
+        .into_iter()
+        .map(|i| {
+            let h = bar::rail_height(st, i, ctx.apps, n);
+            let r = rect(x, y, bar::RAIL_W, h);
+            y += h + GAP;
+            (i, r)
+        })
+        .collect()
 }
 
 /// Keep the whole row clear, even when a notification makes the pill taller.
@@ -147,8 +150,7 @@ fn beside(st: &State, ctx: Ctx, from: Rect, size: (f32, f32), gap: f32) -> Rect 
     let w = size.0.min((ctx.w - strip - MARGIN).max(1.0));
     let h = size.1.min((ctx.h - MARGIN * 2.0).max(1.0));
     let x = if st.cfg.bar.edge == Edge::Left { from.right().max(strip) + gap } else { from.x.min(ctx.w - strip) - gap - w };
-    rect(x.clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN)),
-         (from.cy() - h / 2.0).clamp(MARGIN, (ctx.h - h - MARGIN).max(MARGIN)), w, h)
+    rect(x.clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN)), (from.cy() - h / 2.0).clamp(MARGIN, (ctx.h - h - MARGIN).max(MARGIN)), w, h)
 }
 
 /// A menu at a point: beside the pointer, or next to the bar, never off the screen.
@@ -277,7 +279,11 @@ mod tests {
                     assert!(r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h, "{edge:?} {r:?}");
                     let panel = popover(&st, ctx, r, (400.0, 500.0));
                     assert!(panel.x >= MARGIN && panel.right() <= w - MARGIN && panel.y >= MARGIN && panel.bottom() <= h - MARGIN);
-                    if edge == Edge::Left { assert!(panel.x > r.right()); } else { assert!(panel.right() < r.x); }
+                    if edge == Edge::Left {
+                        assert!(panel.x > r.right());
+                    } else {
+                        assert!(panel.right() < r.x);
+                    }
                 }
             }
         }
@@ -296,7 +302,11 @@ mod tests {
                     let distance = if edge == Edge::Left { r.x } else { ctx.w - r.right() };
                     assert_eq!(distance, margin);
                     let panel = beside(&st, ctx, r, (400.0, 500.0), 10.0);
-                    if edge == Edge::Left { assert!(panel.x > r.right()); } else { assert!(panel.right() < r.x); }
+                    if edge == Edge::Left {
+                        assert!(panel.x > r.right());
+                    } else {
+                        assert!(panel.right() < r.x);
+                    }
                 }
             }
         }
