@@ -3,6 +3,14 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use WinDock: what they will notice, in plain words.
 
+## 0.7.2
+
+### Fixed
+
+- Maximised apps with a custom frame, such as SolidWorks, are no longer mistaken for full-screen apps. The bar can be brought back from the screen edge when they are maximised.
+- Secondary native taskbars are now enumerated and hidden as well, so a multi-monitor setup no longer keeps the taskbar visible on the second screen.
+- Work areas are now written and restored for every display, using the monitor that contains each target rectangle. Each monitor's original work area is kept for crash-safe restoration.
+
 ## 0.7.1
 
 ### Fixed

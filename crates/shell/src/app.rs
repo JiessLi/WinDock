@@ -1345,17 +1345,21 @@ impl App {
         }
         self.reserve();
     }
-    /// Work area for the primary screen: full screen while hiding, or the bar's own edge strip.
-    fn desired_work_area(&self) -> Option<(i32, i32, i32, i32)> {
-        let screen = self.screens.iter().find(|s| s.m.primary).or_else(|| self.screens.first())?;
-        let m = &screen.m;
-        if self.st.cfg.bar.hide != Hide::Never {
-            return Some((m.x, m.y, m.x + m.w, m.y + m.h));
-        }
+    /// Work areas for every screen: full screen while hiding, or the bar's own edge strip.
+    fn desired_work_areas(&self) -> Vec<(i32, i32, i32, i32)> {
         let edge = self.st.cfg.bar.edge;
         let strip = if edge.vertical() { crate::layout::vertical_strip(&self.st) } else { crate::layout::STRIP };
-        let width = (strip * screen.scale).round() as i32;
-        Some(smooth_platform::taskbar::reserved_work_area(m, edge, width))
+        self.screens
+            .iter()
+            .map(|s| {
+                let m = &s.m;
+                if self.st.cfg.bar.hide != Hide::Never {
+                    return (m.x, m.y, m.x + m.w, m.y + m.h);
+                }
+                let width = (strip * s.scale).round() as i32;
+                taskbar::reserved_work_area(m, edge, width)
+            })
+            .collect()
     }
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     fn reserve(&mut self) {
@@ -1363,15 +1367,13 @@ impl App {
         wins::FOLLOW.store(c.bar.hide == Hide::Covered, Relaxed);
         let replacing = c.general.replace_taskbar && !self.run.trial;
         if replacing {
-            taskbar::plan_work_area(self.desired_work_area());
+            taskbar::plan_work_areas(self.desired_work_areas());
         } else {
-            taskbar::plan_work_area(None);
+            taskbar::plan_work_areas(Vec::new());
         }
-        let on = replacing && c.bar.hide == Hide::Never;
         for s in &mut self.screens {
-            // Keep the old AppBar path on secondary screens. The primary screen's work area is
-            // managed explicitly, because a hidden side taskbar never releases its reservation.
-            s.reserve(&self.st, on && !s.m.primary);
+            // Work areas are managed explicitly for every screen now.
+            s.reserve(&self.st, false);
         }
     }
 
