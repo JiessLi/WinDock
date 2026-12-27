@@ -6,7 +6,20 @@ Run in the same Windows session where WinDock is running:
 
 Reproduce the issue first (for example: maximize SolidWorks, or attach the second display
 while WinDock replaces the taskbar), then run the script and share the text file.
+The report is saved automatically to the Desktop as windock-diag.txt (or pass -OutFile).
 #>
+
+param([string]$OutFile = '')
+
+if ([string]::IsNullOrWhiteSpace($OutFile)) {
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    $OutFile = if ($desktop) { Join-Path $desktop 'windock-diag.txt' } else { Join-Path $env:TEMP 'windock-diag.txt' }
+}
+$parent = Split-Path -Parent $OutFile
+if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+    New-Item -ItemType Directory -Path $parent -Force | Out-Null
+}
+Start-Transcript -Path $OutFile -Force | Out-Null
 
 Add-Type -TypeDefinition @'
 using System;
@@ -179,6 +192,7 @@ public static class WindockDiagnostics
 }
 '@
 
+try {
 Write-Output '=== WinDock diagnostics ==='
 Write-Output ("Time: " + (Get-Date).ToString('o'))
 Write-Output ("Computer: " + $env:COMPUTERNAME + " User: " + $env:USERNAME)
@@ -211,3 +225,7 @@ Write-Output '=== Foreground window (maximize the problematic app before running
 Write-Output '=== SolidWorks windows (if present) ==='
 [WindockDiagnostics]::WindowsOf('SLDWORKS')
 Write-Output '=== End ==='
+} finally {
+    Stop-Transcript | Out-Null
+}
+Write-Output ("Diagnostics saved to: " + $OutFile)
