@@ -611,7 +611,8 @@ impl App {
                 taskbar::check_work_area();
                 self.after(Tick::Look, 2000);
             }
-            Tick::Cover => taskbar::cover_again(),
+            // Re-cover only. Calling ABM_SETSTATE again here can make secondary taskbars flash.
+            Tick::Cover => taskbar::cover(),
             Tick::Tip => self.show_tip(),
             Tick::Unhover => {
                 if self.soft {
@@ -619,7 +620,8 @@ impl App {
                 }
             }
             Tick::Reveal => {
-                if let Some(s) = self.screens.iter().find(|s| s.side != Side::Here && !self.covered.contains(&s.m.id) && self.at_edge(s)) {
+                let allow_fullscreen = self.st.cfg.bar.hide == Hide::Covered && !self.game;
+                if let Some(s) = self.screens.iter().find(|s| s.side != Side::Here && (allow_fullscreen || !self.covered.contains(&s.m.id)) && self.at_edge(s)) {
                     self.revealed = Some(s.m.id);
                     self.look_around();
                 }
@@ -1505,9 +1507,10 @@ impl App {
             }
             self.dirty |= topic::CLOCK;
         }
+        let reveal_over_fullscreen = self.st.cfg.bar.hide == Hide::Covered && !self.game;
         if let Some(m) = self.revealed {
             // Shown by the pointer at the edge; hidden again once the pointer is elsewhere.
-            let near = !covered.contains(&m) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
+            let near = (reveal_over_fullscreen || !covered.contains(&m)) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
             let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None) || self.in_tray_menu();
             if !near && !busy {
                 self.revealed = None;
@@ -1527,11 +1530,12 @@ impl App {
         for n in 0..self.screens.len() {
             let id = self.screens[n].m.id;
             let full = self.covered.contains(&id) || self.game && self.covered.is_empty();
-            self.screens[n].keep_off(&self.st, full);
+            let reveal_over_fullscreen = self.st.cfg.bar.hide == Hide::Covered && !self.game;
+            self.screens[n].keep_off(&self.st, full && !reveal_over_fullscreen);
             let s = &self.screens[n];
             let away = full || self.st.cfg.bar.hide == Hide::Always || self.reached.contains(&id);
             // It does not leave from under the pointer, except for something that is full screen.
-            if away && !full && s.side == Side::Here && self.revealed.is_none() && self.near(s) {
+            if away && (!full || reveal_over_fullscreen) && s.side == Side::Here && self.revealed.is_none() && self.near(s) {
                 self.revealed = Some(id);
                 self.after(Tick::Look, 400);
             }

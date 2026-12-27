@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use WinDock: what they will notice, in plain words.
 
+## 0.7.3
+
+### Fixed
+
+- With auto-hide set to the window-aware mode, the bar can now be brought back from the screen edge over maximised full-screen-style apps such as SolidWorks. Games still keep the edge to themselves.
+- Secondary taskbars no longer flash: re-covering a taskbar shown by Explorer only hides it again and does not repeatedly change the Windows taskbar auto-hide state.
+
 ## 0.7.2
 
 ### Fixed

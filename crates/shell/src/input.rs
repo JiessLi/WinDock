@@ -8,7 +8,7 @@ use crate::ui::Role;
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::{Bar, Island};
+use smooth_core::config::{Bar, Hide, Island};
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
 use smooth_core::layout::{drop_index, move_item};
@@ -89,7 +89,8 @@ impl App {
     fn at_the_edge(&mut self, n: usize) {
         // What is full screen has the edge to itself: a video has buttons there, and in a game the
         // pointer goes anywhere without being seen.
-        if self.screens[n].side == Side::Here || self.waiting(Tick::Reveal) || self.covered.contains(&self.screens[n].m.id) {
+        let reveal_over_fullscreen = self.st.cfg.bar.hide == Hide::Covered && !self.game;
+        if self.screens[n].side == Side::Here || self.waiting(Tick::Reveal) || (self.covered.contains(&self.screens[n].m.id) && !reveal_over_fullscreen) {
             return;
         }
         // While the bar is away, a panel in the middle of the screen hears the pointer too.
