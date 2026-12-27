@@ -173,7 +173,7 @@ fn claude_settings() -> PathBuf {
 }
 /// How the settings of Claude Code were before WinDock first changed them.
 fn before_us(settings: &Path) -> PathBuf {
-    settings.with_extension("json.before-windock")
+    settings.with_extension("json.before-smooth")
 }
 /// The status line the user had before, which keeps working.
 fn earlier_line() -> PathBuf {
