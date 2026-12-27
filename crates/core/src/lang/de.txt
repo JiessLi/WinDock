@@ -263,6 +263,7 @@ Start with Windows = Mit Windows starten
 Replace the taskbar = Taskleiste ersetzen
 The Windows taskbar hides while this runs = Die Windows-Taskleiste wird ausgeblendet
 Keep space for the bar = Platz für die Leiste reservieren
+While auto-hide is off, space is reserved for the Smooth bar's actual size. = While auto-hide is off, space is reserved for the Smooth bar's actual size.
 Maximised windows end above it = Maximierte Fenster enden darüber
 Step aside for games = Für Spiele ausblenden
 Hides the bar in full-screen games. Win and Alt+Tab follow your shortcut settings = Blendet die Leiste in Vollbildspielen aus. Win und Alt+Tab richten sich nach deinen Tastenkürzeln

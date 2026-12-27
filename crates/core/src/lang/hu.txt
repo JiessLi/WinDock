@@ -263,6 +263,7 @@ Start with Windows = Indítás a Windows-szal
 Replace the taskbar = A tálca lecserélése
 The Windows taskbar hides while this runs = A Windows tálcája rejtve van, amíg ez fut
 Keep space for the bar = Hely fenntartása a sávnak
+While auto-hide is off, space is reserved for the Smooth bar's actual size. = While auto-hide is off, space is reserved for the Smooth bar's actual size.
 Maximised windows end above it = A maximalizált ablakok felette érnek véget
 Step aside for games = Kitérés a játékok elől
 Hides the bar in full-screen games. Win and Alt+Tab follow your shortcut settings = Elrejti a sávot teljes képernyős játékokban. A Win és az Alt+Tab a gyorsbillentyűk beállításait követi

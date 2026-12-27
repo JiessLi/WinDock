@@ -608,9 +608,11 @@ impl App {
             Tick::Haul => self.haul(),
             Tick::Look => {
                 self.look_around();
+                taskbar::check_work_area();
                 self.after(Tick::Look, 2000);
             }
-            Tick::Cover => taskbar::cover_again(),
+            // Re-cover only. Calling ABM_SETSTATE again here can make secondary taskbars flash.
+            Tick::Cover => taskbar::cover(),
             Tick::Tip => self.show_tip(),
             Tick::Unhover => {
                 if self.soft {
@@ -618,7 +620,8 @@ impl App {
                 }
             }
             Tick::Reveal => {
-                if let Some(s) = self.screens.iter().find(|s| s.side != Side::Here && !self.covered.contains(&s.m.id) && self.at_edge(s)) {
+                let allow_fullscreen = self.st.cfg.bar.hide == Hide::Covered && !self.game;
+                if let Some(s) = self.screens.iter().find(|s| s.side != Side::Here && (allow_fullscreen || !self.covered.contains(&s.m.id)) && self.at_edge(s)) {
                     self.revealed = Some(s.m.id);
                     self.look_around();
                 }
@@ -1266,6 +1269,7 @@ impl App {
                     s.check_thumbs();
                 }
             }
+            taskbar::check_work_area();
             for s in &mut self.screens {
                 s.check_strip(&self.st);
             }
@@ -1343,13 +1347,34 @@ impl App {
         }
         self.reserve();
     }
+    /// Work areas for every screen: full screen while hiding, or the bar's own edge strip.
+    fn desired_work_areas(&self) -> Vec<(i32, i32, i32, i32)> {
+        let top = self.st.cfg.bar.edge == Edge::Top;
+        self.screens
+            .iter()
+            .map(|s| {
+                let m = &s.m;
+                if self.st.cfg.bar.hide != Hide::Never {
+                    return (m.x, m.y, m.x + m.w, m.y + m.h);
+                }
+                let width = (crate::layout::STRIP * s.scale).round() as i32;
+                taskbar::reserved_work_area(m, top, width)
+            })
+            .collect()
+    }
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     fn reserve(&mut self) {
         let c = &self.st.cfg;
         wins::FOLLOW.store(c.bar.hide == Hide::Covered, Relaxed);
-        let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
+        let replacing = c.general.replace_taskbar && !self.run.trial;
+        if replacing {
+            taskbar::plan_work_areas(self.desired_work_areas());
+        } else {
+            taskbar::plan_work_areas(Vec::new());
+        }
         for s in &mut self.screens {
-            s.reserve(&self.st, on);
+            // Work areas are managed explicitly for every screen now.
+            s.reserve(&self.st, false);
         }
     }
 
@@ -1481,9 +1506,10 @@ impl App {
             }
             self.dirty |= topic::CLOCK;
         }
+        let reveal_over_fullscreen = self.st.cfg.bar.hide == Hide::Covered && !self.game;
         if let Some(m) = self.revealed {
             // Shown by the pointer at the edge; hidden again once the pointer is elsewhere.
-            let near = !covered.contains(&m) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
+            let near = (reveal_over_fullscreen || !covered.contains(&m)) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
             let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None) || self.in_tray_menu();
             if !near && !busy {
                 self.revealed = None;
@@ -1503,11 +1529,12 @@ impl App {
         for n in 0..self.screens.len() {
             let id = self.screens[n].m.id;
             let full = self.covered.contains(&id) || self.game && self.covered.is_empty();
-            self.screens[n].keep_off(&self.st, full);
+            let reveal_over_fullscreen = self.st.cfg.bar.hide == Hide::Covered && !self.game;
+            self.screens[n].keep_off(&self.st, full && !reveal_over_fullscreen);
             let s = &self.screens[n];
             let away = full || self.st.cfg.bar.hide == Hide::Always || self.reached.contains(&id);
             // It does not leave from under the pointer, except for something that is full screen.
-            if away && !full && s.side == Side::Here && self.revealed.is_none() && self.near(s) {
+            if away && (!full || reveal_over_fullscreen) && s.side == Side::Here && self.revealed.is_none() && self.near(s) {
                 self.revealed = Some(id);
                 self.after(Tick::Look, 400);
             }
@@ -2134,7 +2161,7 @@ impl App {
         }
         let g = |c: &Config| {
             let g = &c.general;
-            (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.home.notifications, c.bar.reserve_space, c.bar.hide)
+            (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.home.notifications, c.bar.hide)
         };
         if g(&was) != g(&now) {
             self.take_over();
