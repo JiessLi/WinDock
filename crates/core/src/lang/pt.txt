@@ -297,6 +297,7 @@ Distance from edge = Distância da borda
 Move up = Mover para cima
 Move down = Mover para baixo
 Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible. = Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible.
+Drag island rows to change their order. Keep at least one of Home, Apps or Status visible. = Drag island rows to change their order. Keep at least one of Home, Apps or Status visible.
 Bottom = Embaixo
 Top = Em cima
 On every screen = Em todas as telas

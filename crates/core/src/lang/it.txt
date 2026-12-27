@@ -293,6 +293,7 @@ Distance from edge = Distanza dal bordo
 Move up = Sposta su
 Move down = Sposta giù
 Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible. = Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible.
+Drag island rows to change their order. Keep at least one of Home, Apps or Status visible. = Drag island rows to change their order. Keep at least one of Home, Apps or Status visible.
 Bottom = In basso
 Top = In alto
 On every screen = Su ogni schermo

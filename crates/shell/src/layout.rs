@@ -308,7 +308,7 @@ mod tests {
         st.cfg.bar.hide_island(Island::Apps);
         st.cfg.bar.hide_island(Island::Status);
         st.cfg.bar.hide_island(Island::Disk);
-        st.cfg.bar.move_island(Island::Memory, -1);
+        st.cfg.bar.move_island_to(Island::Memory, Island::Disk);
         for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
             st.cfg.bar.edge = edge;
             let shown: Vec<_> = islands(&st, &sh, &mut ctx, None).into_iter().map(|(i, _)| i).collect();

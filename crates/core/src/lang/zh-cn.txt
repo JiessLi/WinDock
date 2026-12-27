@@ -290,6 +290,7 @@ Scroll long titles = 滚动显示长标题
 Colour from the album cover = 从专辑封面提取颜色
 Animation effects are switched off in Windows, so everything appears at once here too. = Windows 已关闭动画效果，Smooth 也将直接显示内容。
 Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible. = 选择要显示的组件，并用箭头调整顺序。主页、应用和状态至少保留一个。
+Drag island rows to change their order. Keep at least one of Home, Apps or Status visible. = 拖动组件行调整顺序。主页、应用和状态至少保留一个。
 Move up = 上移
 Move down = 下移
 Place on the screen = 屏幕位置

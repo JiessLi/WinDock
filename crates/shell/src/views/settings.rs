@@ -270,30 +270,22 @@ fn rows(l: &mut List, p: Page) {
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
             l.section(tr("Islands"));
-            l.note(tr("Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible."));
-            for (index, i) in cfg.bar.order.iter().copied().enumerate() {
+            l.note(tr("Drag island rows to change their order. Keep at least one of Home, Apps or Status visible."));
+            for i in cfg.bar.order.iter().copied() {
                 let on = cfg.bar.island_visible(i);
                 let core_left = [Island::Pill, Island::Apps, Island::Status].into_iter().filter(|i| cfg.bar.island_visible(*i)).count();
                 let can_hide = !i.fixed() || core_left > 1;
-                if let Some(q) = l.row(island_name(i), "", 142.0) {
-                    let mut controls = rect(q.right() - 138.0, q.cy() - 16.0, 138.0, 32.0);
-                    if index > 0 {
-                        l.ui.icon_button(controls.cut_left(32.0), g::UP, &format!("{}: {}", tr("Move up"), island_name(i)), Act::Set(Rc::new(move |c| c.bar.move_island(i, -1))));
-                    } else {
-                        controls.cut_left(32.0);
-                    }
-                    controls.cut_left(6.0);
-                    if index + 1 < cfg.bar.order.len() {
-                        l.ui.icon_button(controls.cut_left(32.0), g::DOWN, &format!("{}: {}", tr("Move down"), island_name(i)), Act::Set(Rc::new(move |c| c.bar.move_island(i, 1))));
-                    } else {
-                        controls.cut_left(32.0);
-                    }
-                    controls.cut_left(6.0);
-                    let toggle = controls.cut_left(52.0);
+                if let Some(q) = l.row(island_name(i), "", 76.0) {
+                    let handle = rect(q.x, q.y, q.w - 58.0, q.h);
+                    l.ui.center("⋮⋮", rect(q.right() - 82.0, q.y, 20.0, q.h), 18.0, 600, l.ui.c.dim);
+                    l.ui.spot(handle, island_name(i), 10.0, Act::None).order_island = Some(i);
+                    let toggle = rect(q.right() - 52.0, q.cy() - 16.0, 52.0, 32.0);
                     if !on || can_hide {
                         l.ui.toggle(toggle, 0.0, 12.0, on, island_name(i), Act::Set(Rc::new(move |c| if on { c.bar.hide_island(i) } else { c.bar.show_island(i) })));
+                        l.ui.out.spots.last_mut().unwrap().order_island = Some(i);
                     } else {
                         l.ui.p.icon(g::CHECK, toggle, 16.0, l.ui.c.dim);
+                        l.ui.spot(toggle, island_name(i), 10.0, Act::None).order_island = Some(i);
                     }
                 }
             }

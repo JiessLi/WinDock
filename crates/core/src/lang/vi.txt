@@ -297,6 +297,7 @@ Distance from edge = Khoảng cách tới cạnh
 Move up = Di chuyển lên
 Move down = Di chuyển xuống
 Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible. = Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible.
+Drag island rows to change their order. Keep at least one of Home, Apps or Status visible. = Drag island rows to change their order. Keep at least one of Home, Apps or Status visible.
 Bottom = Dưới cùng
 Top = Trên cùng
 On every screen = Trên mọi màn hình

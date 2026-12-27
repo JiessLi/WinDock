@@ -293,6 +293,7 @@ Distance from edge = Odległość od krawędzi
 Move up = Przesuń w górę
 Move down = Przesuń w dół
 Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible. = Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible.
+Drag island rows to change their order. Keep at least one of Home, Apps or Status visible. = Drag island rows to change their order. Keep at least one of Home, Apps or Status visible.
 Bottom = Dół
 Top = Góra
 On every screen = Na każdym ekranie

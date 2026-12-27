@@ -236,12 +236,12 @@ impl Bar {
         }
         self.hidden_islands.push(island);
     }
-    pub fn move_island(&mut self, island: Island, direction: i32) {
-        if let Some(at) = self.order.iter().position(|i| *i == island) {
-            let to = at as i32 + direction;
-            if (0..self.order.len() as i32).contains(&to) {
-                self.order.swap(at, to as usize);
-            }
+    /// Drop `island` on another row: before it when moving up, after it when moving down.
+    pub fn move_island_to(&mut self, island: Island, target: Island) {
+        let (Some(from), Some(to)) = (self.order.iter().position(|i| *i == island), self.order.iter().position(|i| *i == target)) else { return };
+        if from != to {
+            let island = self.order.remove(from);
+            self.order.insert(to, island);
         }
     }
     pub fn toggle_tray_pin(&mut self, key: &str) {
@@ -529,7 +529,11 @@ mod tests {
     fn island_visibility_and_order_survive_a_round_trip() {
         let mut c = Config::default();
         c.bar.show_island(Island::Github);
-        c.bar.move_island(Island::Github, -1);
+        c.bar.move_island_to(Island::Github, Island::Ai);
+        assert_eq!(c.bar.order[c.bar.order.len() - 2], Island::Github);
+        c.bar.move_island_to(Island::Ai, Island::Disk);
+        assert_eq!(c.bar.order[0], Island::Ai);
+        c.bar.move_island_to(Island::Ai, Island::Github);
         assert_eq!(c.bar.order[c.bar.order.len() - 2], Island::Github);
         c.bar.hide_island(Island::Github);
         c.bar.hide_island(Island::Apps);

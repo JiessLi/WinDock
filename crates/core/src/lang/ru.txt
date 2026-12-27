@@ -293,6 +293,7 @@ Distance from edge = Расстояние от края
 Move up = Вверх
 Move down = Вниз
 Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible. = Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible.
+Drag island rows to change their order. Keep at least one of Home, Apps or Status visible. = Drag island rows to change their order. Keep at least one of Home, Apps or Status visible.
 Bottom = Снизу
 Top = Сверху
 On every screen = На каждом экране

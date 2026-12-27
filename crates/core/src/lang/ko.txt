@@ -295,6 +295,7 @@ Distance from edge = 화면 가장자리와의 거리
 Move up = 위로 이동
 Move down = 아래로 이동
 Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible. = Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible.
+Drag island rows to change their order. Keep at least one of Home, Apps or Status visible. = Drag island rows to change their order. Keep at least one of Home, Apps or Status visible.
 Bottom = 아래쪽
 Top = 위쪽
 On every screen = 모든 화면에 표시

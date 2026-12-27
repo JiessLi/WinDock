@@ -296,6 +296,7 @@ Distance from edge = Kenardan uzaklık
 Move up = Yukarı taşı
 Move down = Aşağı taşı
 Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible. = Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible.
+Drag island rows to change their order. Keep at least one of Home, Apps or Status visible. = Drag island rows to change their order. Keep at least one of Home, Apps or Status visible.
 Bottom = Alt
 Top = Üst
 On every screen = Tüm ekranlarda göster
