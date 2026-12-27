@@ -14,6 +14,10 @@ use smooth_core::{rect, Rect};
 pub const H: f32 = 40.0;
 pub const PILL_H: f32 = 46.0;
 pub const SLOT: f32 = 42.0;
+/// The rail is as wide as the horizontal pill is tall.
+pub const RAIL_W: f32 = PILL_H;
+pub const RAIL_SLOT: f32 = SLOT;
+pub const RAIL_PAD: f32 = 4.0;
 /// The sprite of the mark, among those of the apps.
 const START: &str = "start:";
 /// The picture of a screenshot in the pill.
@@ -55,6 +59,9 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
 }
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
+    if st.cfg.bar.edge.vertical() {
+        return (RAIL_W, rail_height(st, i, ctx.apps, st.tasks_on(ctx.monitor).len()));
+    }
     let h = if i == Island::Pill { pill_height(st) } else { H };
     let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h };
     island(&mut f, st, ctx, i);
@@ -67,6 +74,9 @@ pub fn pill_height(st: &State) -> f32 {
     }
 }
 pub fn draw(ui: &mut Ui, i: Island) {
+    if ui.st.cfg.bar.edge.vertical() {
+        return draw_rail(ui, i);
+    }
     let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
@@ -83,6 +93,137 @@ pub fn draw(ui: &mut Ui, i: Island) {
         };
     }
     island(&mut Flow { ui: Some(ui), sh, c, x: 0.0, h }, st, ctx, i);
+}
+
+/// Rail sizes come from the same island list and app count as the horizontal bar.
+pub fn rail_tray_count(st: &State) -> usize {
+    pinned_tray(st).count()
+}
+pub fn rail_height(st: &State, i: Island, apps: usize, tasks: usize) -> f32 {
+    match i {
+        Island::Apps => RAIL_PAD + (1 + apps + usize::from(tasks > apps)) as f32 * RAIL_SLOT,
+        Island::Status => RAIL_PAD + (if st.weather.is_some() { 4.0 } else { 3.0 }) * RAIL_SLOT,
+        Island::Tray => RAIL_PAD + (rail_tray_count(st).min(3) + usize::from(rail_tray_count(st) > 3)) as f32 * RAIL_SLOT,
+        // A 46×46 square with the island's half-height corner radius is a circle.
+        _ => RAIL_W,
+    }
+}
+
+/// The same islands as the horizontal bar, with content stacked instead of rotated.
+fn draw_rail(ui: &mut Ui, i: Island) {
+    let (st, c, a) = (ui.st, ui.c, ui.p.area());
+    if let Some((label, act)) = whole(st, i) {
+        let s = ui.spot(a, &label, 16.0, act);
+        s.alt = Act::Open(What::Menu(Menu::Bar));
+        s.detail = detail(st, i);
+        s.take = st.shot.map(|shot| shot.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
+        s.tip = (i != Island::Pill || st.pill() != Pill::Idle).then(|| if s.detail.is_empty() { label.clone() } else { format!("{}: {}", label, s.detail) });
+    }
+    match i {
+        Island::Apps => {
+            let icon = st.cfg.bar.icon_size;
+            let cell = |n: usize| rect(0.0, RAIL_PAD / 2.0 + n as f32 * RAIL_SLOT, a.w, RAIL_SLOT);
+            let start = cell(0);
+            ui.out.sprites.push(Sprite { key: START.into(), r: start.center(icon, icon), draw: Drawn::Mark, magnify: false });
+            let s = ui.spot(start, tr("Start"), 16.0, Act::Toggle(What::Start));
+            s.alt = Act::Open(What::Menu(Menu::Power));
+            s.pic = Some(START.into());
+            let tasks = st.tasks_on(ui.ctx.monitor);
+            let n = tasks.len().min(ui.ctx.apps);
+            for (index, t) in tasks[..n].iter().enumerate() {
+                let r = cell(index + 1);
+                let name = st.app_name(&t.id);
+                let s = ui.spot(r, &name, 16.0, Act::App(t.id.clone()));
+                s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
+                s.tip = Some(name.clone());
+                s.drag = Some(t.id.clone());
+                s.pic = s.drag.clone();
+                let key = st.cfg.bar.icons.get(&t.id).unwrap_or(&t.id);
+                let draw = match st.icon(key) { Some(b) => Drawn::Icon(b, 1.0), None => Drawn::Letter(name) };
+                ui.out.sprites.push(Sprite { key: t.id.clone(), r: r.center(icon, icon), draw, magnify: false });
+                if !t.windows.is_empty() {
+                    let col = if st.alert(t) { c.warn } else if t.windows.contains(&st.active) { c.accent } else { c.faint };
+                    let x = if st.cfg.bar.edge == smooth_core::config::Edge::Left { 2.0 } else { a.w - 5.0 };
+                    ui.p.fill(rect(x, r.cy() - 7.0, 3.0, 14.0), 1.5, col);
+                }
+            }
+            if n < tasks.len() {
+                let r = cell(n + 1);
+                ui.p.icon(g::MORE, r, 18.0, c.dim);
+                ui.spot(r, tr("More apps"), 16.0, Act::Toggle(What::Widget(Island::Apps)));
+            }
+        }
+        Island::Tray => {
+            let pins: Vec<_> = pinned_tray(st).collect();
+            for (slot, index) in pins.iter().take(3).enumerate() {
+                let r = rect(0.0, RAIL_PAD / 2.0 + slot as f32 * RAIL_SLOT, a.w, RAIL_SLOT);
+                super::quick::tray_icon(ui, *index, r.center(32.0, 32.0));
+            }
+            if pins.len() > 3 {
+                let r = rect(0.0, RAIL_PAD / 2.0 + 3.0 * RAIL_SLOT, a.w, RAIL_SLOT);
+                ui.center(&format!("+{}", pins.len() - 3), r, 12.0, 600, c.dim);
+                ui.spot(r, tr("In the background"), 16.0, Act::Open(What::Quick(Quick::Main)));
+            }
+        }
+        Island::Status => {
+            let mut y = RAIL_PAD / 2.0;
+            if let Some(w) = &st.weather {
+                let r = rect(0.0, y, a.w, RAIL_SLOT);
+                ui.center(sky_glyph(w.sky, w.day), r, 18.0, 400, c.text);
+                let s = ui.spot(r, tr("Weather"), 16.0, Act::Toggle(What::Weather));
+                s.tip = Some(degrees(st, w.temp));
+                y += RAIL_SLOT;
+            }
+            let r = rect(0.0, y, a.w, RAIL_SLOT);
+            ui.p.icon(net_glyph(st), r, 19.0, if st.net.online { c.text } else { c.dim });
+            let s = ui.spot(r, tr("Quick settings"), 16.0, Act::Toggle(What::Quick(Quick::Main)));
+            s.tip = Some(if st.net.name.is_empty() { tr("Not connected").into() } else { st.net.name.clone() });
+            y += RAIL_SLOT;
+            let r = rect(0.0, y, a.w, RAIL_SLOT);
+            ui.p.icon(volume_glyph(st), r, 19.0, if st.sound.muted { c.dim } else { c.text });
+            let s = ui.spot(r, tr("Sound"), 16.0, Act::Toggle(What::Quick(Quick::Sound)));
+            s.tip = Some(percent(st.sound.volume));
+            y += RAIL_SLOT;
+            let r = rect(0.0, y, a.w, RAIL_SLOT);
+            ui.center(&st.clock(minutes(st.now)), r, 9.5, 600, c.text);
+            ui.spot(r, tr("Home"), 16.0, Act::Toggle(What::Home));
+        }
+        Island::Pill => {
+            let glyph = match st.pill() {
+                Pill::Shot => g::CAMERA, Pill::Toast => g::BELL, Pill::Code => g::COPY,
+                Pill::Media => g::PLAY, Pill::Agents => g::BOLT, _ => g::HOME,
+            };
+            ui.p.icon(glyph, a, 20.0, c.text);
+            if st.pill() != Pill::Idle {
+                ui.p.circle(a.right() - 9.0, 9.0, 2.5, c.accent);
+            }
+        }
+        Island::ShowDesktop => ui.p.icon(g::SCREEN, a, 18.0, c.text),
+        _ => {
+            let (glyph, progress) = match i {
+                Island::Memory => (g::MEMORY, (st.stats.mem_total > 0).then(|| st.stats.mem_used as f32 / st.stats.mem_total as f32)),
+                Island::Cpu => (g::CPU, Some(st.stats.cpu)),
+                Island::Disk => {
+                    let disk = st.stats.disks.first().cloned().unwrap_or_default();
+                    (g::DISK, (disk.total > 0).then(|| if st.cfg.bar.disk == DiskShows::Free { 1.0 - disk.free as f32 / disk.total as f32 } else { disk.busy }))
+                }
+                Island::Network => (g::NETWORK, None),
+                Island::Ai => (g::BOLT, on_bar(st).next().map(|(_, w)| st.cfg.ai.shown(w.used / 100.0))),
+                Island::Github => (g::CODE, None),
+                Island::ScreenTime => (g::CLOCK, None),
+                Island::Wallpaper => {
+                    let r = a.center(28.0, 28.0);
+                    match &st.wallpaper { Some(b) => ui.p.image(b, r, 10.0, 1.0), None => ui.p.fill(r, 10.0, c.track) };
+                    return;
+                }
+                _ => return,
+            };
+            if let Some(v) = progress {
+                ui.p.ring(a.cx(), a.cy(), 17.0, 2.3, v.clamp(0.0, 1.0), load_color(&c, v), c.track);
+            }
+            ui.p.icon(glyph, a, 17.0, c.text);
+        }
+    }
 }
 
 /// What an island says, in words.
@@ -102,6 +243,7 @@ fn detail(st: &State, i: Island) -> String {
             what + &all.join(", ")
         }
         Island::ScreenTime => span(st.screen.total(Date::of(st.now))),
+        Island::Github => st.github.iter().find(|d| d.0 == Date::of(st.now)).map_or(0, |d| d.2).to_string(),
         _ => String::new(),
     }
 }

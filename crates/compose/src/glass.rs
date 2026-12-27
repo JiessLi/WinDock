@@ -260,6 +260,11 @@ impl Glass {
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
     }
 
+    /// Adjacent compact islands need less shadow than floating panels.
+    pub fn shadow_opacity(&self, opacity: f32) -> Result<()> {
+        self.shadow.SetOpacity(opacity)
+    }
+
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {
         let s = Vector2 { X: w, Y: h };
         self.rim.SetSize(s)?;

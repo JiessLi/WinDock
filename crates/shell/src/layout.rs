@@ -12,10 +12,14 @@ pub const GAP: f32 = 8.0;
 pub const MARGIN: f32 = 8.0;
 /// The strip kept free for the bar.
 pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
+pub const VSTRIP: f32 = STRIP;
 
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
+    if st.cfg.bar.edge.vertical() {
+        return vertical_islands(st, ctx);
+    }
     let order = &st.cfg.bar.order;
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
@@ -76,8 +80,43 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     placed.into_iter().map(place).collect()
 }
 
+/// The same configured islands and order as the horizontal bar. When height is tight,
+/// show fewer app icons first, then let optional widgets yield as on a narrow screen.
+fn vertical_islands(st: &State, ctx: &mut Ctx) -> Vec<(Island, Rect)> {
+    let order = &st.cfg.bar.order;
+    let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
+    let mut items: Vec<Island> = order.iter().copied().filter(|i| *i != Island::Tray || bar::rail_tray_count(st) > 0).collect();
+    let n = st.tasks_on(ctx.monitor).len();
+    loop {
+        let others: f32 = items.iter().filter(|i| **i != Island::Apps).map(|i| bar::rail_height(st, *i, 0, n)).sum();
+        let gaps = GAP * items.len().saturating_sub(1) as f32;
+        let room = ctx.h - 2.0 * MARGIN - gaps - others;
+        let slots = ((room - bar::RAIL_PAD) / bar::RAIL_SLOT).floor().max(0.0) as usize;
+        ctx.apps = n.min(slots.saturating_sub(2));
+        // Leave a Start button and an overflow button if there are more apps than room.
+        if room >= bar::rail_height(st, Island::Apps, ctx.apps, n) && (ctx.apps >= n.min(2) || items.iter().all(|i| i.fixed())) {
+            break;
+        }
+        let far = |i: &Island| order.iter().position(|o| o == i).unwrap_or(mid).abs_diff(mid);
+        let Some(out) = items.iter().filter(|i| !i.fixed()).max_by_key(|i| far(i)).copied() else { break };
+        items.retain(|i| *i != out);
+    }
+    let total = items.iter().map(|i| bar::rail_height(st, *i, ctx.apps, n)).sum::<f32>() + GAP * items.len().saturating_sub(1) as f32;
+    let x = if st.cfg.bar.edge == Edge::Left { MARGIN } else { ctx.w - MARGIN - bar::RAIL_W };
+    let mut y = ((ctx.h - total) / 2.0).max(MARGIN).round();
+    items.into_iter().map(|i| {
+        let h = bar::rail_height(st, i, ctx.apps, n);
+        let r = rect(x, y, bar::RAIL_W, h);
+        y += h + GAP;
+        (i, r)
+    }).collect()
+}
+
 /// Keep the whole row clear, even when a notification makes the pill taller.
 pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
+    if st.cfg.bar.edge.vertical() {
+        return beside(st, ctx, from, size, 10.0);
+    }
     let gap = if st.cfg.bar.magnify { 16.0 } else { 10.0 };
     let inset = MARGIN + bar::pill_height(st) + gap;
     let w = size.0.min((ctx.w - 2.0 * MARGIN).max(1.0));
@@ -89,13 +128,27 @@ pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
 
 /// A panel of size `s` that floats next to `from`, away from the edge.
 pub fn above(st: &State, ctx: Ctx, from: Rect, s: (f32, f32), gap: f32) -> Rect {
+    if st.cfg.bar.edge.vertical() {
+        return beside(st, ctx, from, s, gap);
+    }
     let x = (from.cx() - s.0 / 2.0).clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN));
     let bottom = ctx.h - MARGIN - bar::PILL_H;
     let y = if st.cfg.bar.edge == Edge::Bottom { from.y.min(bottom + 3.0) - gap - s.1 } else { from.bottom().max(MARGIN + bar::PILL_H - 3.0) + gap };
     rect(x, y.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
 }
+fn beside(st: &State, ctx: Ctx, from: Rect, size: (f32, f32), gap: f32) -> Rect {
+    let w = size.0.min((ctx.w - VSTRIP - MARGIN).max(1.0));
+    let h = size.1.min((ctx.h - MARGIN * 2.0).max(1.0));
+    let x = if st.cfg.bar.edge == Edge::Left { from.right().max(VSTRIP) + gap } else { from.x.min(ctx.w - VSTRIP) - gap - w };
+    rect(x.clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN)),
+         (from.cy() - h / 2.0).clamp(MARGIN, (ctx.h - h - MARGIN).max(MARGIN)), w, h)
+}
+
 /// A menu at a point: beside the pointer, or next to the bar, never off the screen.
 pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
+    if st.cfg.bar.edge.vertical() && (if st.cfg.bar.edge == Edge::Left { x < VSTRIP } else { x > ctx.w - VSTRIP }) {
+        return beside(st, ctx, rect(x, y, 0.0, 0.0), s, 4.0);
+    }
     let bottom = st.cfg.bar.edge == Edge::Bottom;
     if if bottom { y > ctx.h - STRIP } else { y < STRIP } {
         return above(st, ctx, rect(x, if bottom { ctx.h - STRIP } else { STRIP }, 0.0, 0.0), s, 4.0);
@@ -179,12 +232,58 @@ mod tests {
                             match edge {
                                 Edge::Bottom => assert!(r.bottom() + 10.0 <= island.y),
                                 Edge::Top => assert!(r.y >= island.bottom() + 10.0),
+                                Edge::Left | Edge::Right => unreachable!(),
                             }
                         }
                     }
                 }
             }
         }
+    }
+    #[test]
+    fn rails_fit_and_panels_open_inward() {
+        let sh = shared();
+        for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (800.0, 600.0)] {
+            let (mut ctx, mut st) = screen(w, h);
+            for edge in [Edge::Left, Edge::Right] {
+                st.cfg.bar.edge = edge;
+                let rail = islands(&st, &sh, &mut ctx, None);
+                assert!(rail.iter().any(|(i, _)| *i == Island::Apps));
+                assert!(rail.iter().all(|(_, r)| r.w == bar::PILL_H));
+                for (i, r) in &rail {
+                    if !matches!(i, Island::Apps | Island::Status | Island::Tray) {
+                        assert_eq!(r.w, r.h, "single-control island {i:?} should be circular");
+                    }
+                }
+                let status = rail.iter().find(|(i, _)| *i == Island::Status).unwrap().1;
+                assert_eq!(status.h, bar::RAIL_PAD + 3.0 * bar::RAIL_SLOT, "network, sound and clock have separate rows");
+                assert!((rail[0].1.y - (h - rail.last().unwrap().1.bottom())).abs() <= 1.0, "rail should be centred");
+                if h >= 1080.0 {
+                    for i in &st.cfg.bar.order {
+                        assert!(rail.iter().any(|(shown, _)| shown == i), "missing {i:?}");
+                    }
+                }
+                for pair in rail.windows(2) {
+                    assert_eq!(pair[0].1.bottom() + GAP, pair[1].1.y, "controls must stay together");
+                }
+                for (_, r) in rail {
+                    assert!(r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h, "{edge:?} {r:?}");
+                    let panel = popover(&st, ctx, r, (400.0, 500.0));
+                    assert!(panel.x >= MARGIN && panel.right() <= w - MARGIN && panel.y >= MARGIN && panel.bottom() <= h - MARGIN);
+                    if edge == Edge::Left { assert!(panel.x > r.right()); } else { assert!(panel.right() < r.x); }
+                }
+            }
+        }
+    }
+    #[test]
+    fn all_standalone_rail_widgets_are_circles() {
+        let st = screen(1920.0, 1080.0).1;
+        for i in Island::ALL {
+            if !matches!(i, Island::Apps | Island::Status | Island::Tray) {
+                assert_eq!(bar::rail_height(&st, *i, 0, 0), bar::RAIL_W, "{i:?}");
+            }
+        }
+        assert_eq!(bar::rail_height(&st, Island::Apps, 0, 0), bar::RAIL_W, "Start alone is circular");
     }
     #[test]
     fn start_and_search_share_an_anchor() {
