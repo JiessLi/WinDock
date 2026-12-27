@@ -49,7 +49,7 @@ pub fn grows_from(st: &State, w: &What) -> Option<Island> {
     if st.cfg.bar.floating_panels || st.cfg.bar.edge.vertical() {
         None
     } else {
-        panel_owner(w)
+        panel_owner(w).filter(|i| st.cfg.bar.island_visible(*i))
     }
 }
 
@@ -423,7 +423,7 @@ impl Overlay {
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
                 What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
-                w if (st.cfg.bar.floating_panels || st.cfg.bar.edge.vertical()) && panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
+                w if panel_owner(w).is_some_and(|i| st.cfg.bar.floating_panels || st.cfg.bar.edge.vertical() || !st.cfg.bar.island_visible(i)) => layout::popover(st, cx.ctx, p.from, s),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
             }
         };
@@ -1028,6 +1028,11 @@ mod tests {
             assert_eq!(grows_from(&st, &What::Quick(Quick::Main)), (!floating).then_some(Island::Status));
             assert_eq!(grows_from(&st, &What::Widget(Island::Github)), None);
         }
+        st.cfg.bar.hide_island(Island::Pill);
+        st.cfg.bar.hide_island(Island::Status);
+        assert_eq!(grows_from(&st, &What::Home), None);
+        assert_eq!(grows_from(&st, &What::Quick(Quick::Main)), None);
+        assert_eq!(grows_from(&st, &What::Start), None);
     }
     #[test]
     fn the_bar_leaves_only_when_nobody_needs_it() {

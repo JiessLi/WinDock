@@ -270,13 +270,38 @@ fn rows(l: &mut List, p: Page) {
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
             l.section(tr("Islands"));
-            l.note(tr("Drag islands along the bar to arrange them."));
-            l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
-            for i in Island::ALL.iter().copied().filter(|i| !i.fixed() && *i != Island::Tray) {
-                let on = cfg.bar.order.contains(&i);
-                l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
+            l.note(tr("Choose which islands appear and use the arrows to arrange them. Keep at least one of Home, Apps or Status visible."));
+            for (index, i) in cfg.bar.order.iter().copied().enumerate() {
+                let on = cfg.bar.island_visible(i);
+                let core_left = [Island::Pill, Island::Apps, Island::Status].into_iter().filter(|i| cfg.bar.island_visible(*i)).count();
+                let can_hide = !i.fixed() || core_left > 1;
+                if let Some(q) = l.row(island_name(i), "", 142.0) {
+                    let mut controls = rect(q.right() - 138.0, q.cy() - 16.0, 138.0, 32.0);
+                    if index > 0 {
+                        l.ui.icon_button(controls.cut_left(32.0), g::UP, &format!("{}: {}", tr("Move up"), island_name(i)), Act::Set(Rc::new(move |c| c.bar.move_island(i, -1))));
+                    } else {
+                        controls.cut_left(32.0);
+                    }
+                    controls.cut_left(6.0);
+                    if index + 1 < cfg.bar.order.len() {
+                        l.ui.icon_button(controls.cut_left(32.0), g::DOWN, &format!("{}: {}", tr("Move down"), island_name(i)), Act::Set(Rc::new(move |c| c.bar.move_island(i, 1))));
+                    } else {
+                        controls.cut_left(32.0);
+                    }
+                    controls.cut_left(6.0);
+                    let toggle = controls.cut_left(52.0);
+                    if !on || can_hide {
+                        l.ui.toggle(toggle, 0.0, 12.0, on, island_name(i), Act::Set(Rc::new(move |c| if on { c.bar.hide_island(i) } else { c.bar.show_island(i) })));
+                    } else {
+                        l.ui.p.icon(g::CHECK, toggle, 16.0, l.ui.c.dim);
+                    }
+                }
             }
-            if cfg.bar.order.contains(&Island::Disk) {
+            for i in Island::ALL.iter().copied().filter(|i| !cfg.bar.order.contains(i)) {
+                l.switch(island_name(i), "", false, Act::Set(Rc::new(move |c| c.bar.show_island(i))));
+            }
+            l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
+            if cfg.bar.island_visible(Island::Disk) {
                 l.pick(tr("On the disk island"), "", picks!(cfg.bar.disk, bar.disk; tr("Free space") => DiskShows::Free, tr("Activity") => DiskShows::Activity));
             }
             l.section(tr("Apps"));

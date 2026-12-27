@@ -25,16 +25,17 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     }
     let order = &st.cfg.bar.order;
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
-    let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
+    let mut items: Vec<_> = order.iter().filter(|i| st.cfg.bar.island_visible(**i)).map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // Keep the user's position in the order even when all favourite apps are closed.
     items.retain(|i| i.kind != Island::Tray || i.w > 0.0);
     // The apps take what the others leave.
     let n = st.tasks_on(ctx.monitor).len();
+    let has_apps = items.iter().any(|i| i.kind == Island::Apps);
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
         let (least, room) = (10.0 + bar::SLOT, ctx.w - MARGIN * 2.0 - others);
-        ctx.apps = fit_apps(n, bar::SLOT, least, room);
-        if ctx.apps >= n.min(4) && room >= least {
+        ctx.apps = if has_apps { fit_apps(n, bar::SLOT, least, room) } else { 0 };
+        if if has_apps { ctx.apps >= n.min(4) && room >= least } else { others <= ctx.w - MARGIN * 2.0 } {
             break;
         }
         // Too tight: apps matter more than the widgets, and those furthest from the pill go first.
@@ -88,16 +89,17 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
 fn vertical_islands(st: &State, ctx: &mut Ctx) -> Vec<(Island, Rect)> {
     let order = &st.cfg.bar.order;
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
-    let mut items: Vec<Island> = order.iter().copied().filter(|i| *i != Island::Tray || bar::rail_tray_count(st) > 0).collect();
+    let mut items: Vec<Island> = order.iter().copied().filter(|i| st.cfg.bar.island_visible(*i) && (*i != Island::Tray || bar::rail_tray_count(st) > 0)).collect();
     let n = st.tasks_on(ctx.monitor).len();
+    let has_apps = items.contains(&Island::Apps);
     loop {
         let others: f32 = items.iter().filter(|i| **i != Island::Apps).map(|i| bar::rail_height(st, *i, 0, n)).sum();
         let gaps = GAP * items.len().saturating_sub(1) as f32;
         let room = ctx.h - 2.0 * MARGIN - gaps - others;
         let slots = ((room - bar::RAIL_PAD) / bar::RAIL_SLOT).floor().max(0.0) as usize;
-        ctx.apps = n.min(slots.saturating_sub(2));
+        ctx.apps = if has_apps { n.min(slots.saturating_sub(2)) } else { 0 };
         // Leave a Start button and an overflow button if there are more apps than room.
-        if room >= bar::rail_height(st, Island::Apps, ctx.apps, n) && (ctx.apps >= n.min(2) || items.iter().all(|i| i.fixed())) {
+        if (if has_apps { room >= bar::rail_height(st, Island::Apps, ctx.apps, n) && ctx.apps >= n.min(2) } else { room >= 0.0 }) || items.iter().all(|i| i.fixed()) {
             break;
         }
         let far = |i: &Island| order.iter().position(|o| o == i).unwrap_or(mid).abs_diff(mid);
@@ -297,6 +299,21 @@ mod tests {
                     if edge == Edge::Left { assert!(panel.x > r.right()); } else { assert!(panel.right() < r.x); }
                 }
             }
+        }
+    }
+    #[test]
+    fn both_orientations_obey_island_visibility_and_order() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.hide_island(Island::Apps);
+        st.cfg.bar.hide_island(Island::Status);
+        st.cfg.bar.hide_island(Island::Disk);
+        st.cfg.bar.move_island(Island::Memory, -1);
+        for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+            st.cfg.bar.edge = edge;
+            let shown: Vec<_> = islands(&st, &sh, &mut ctx, None).into_iter().map(|(i, _)| i).collect();
+            assert_eq!(shown, [Island::Memory, Island::Cpu, Island::Pill, Island::Ai], "{edge:?}");
+            assert_eq!(ctx.apps, 0);
         }
     }
     #[test]

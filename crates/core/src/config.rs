@@ -192,6 +192,8 @@ pub struct Bar {
     /// Distance of the left/right rail from the screen edge, in logical pixels.
     pub rail_margin: f32,
     pub order: Vec<Island>,
+    /// Islands kept in the ordering but not drawn. At least one core island stays visible.
+    pub hidden_islands: Vec<Island>,
     pub all_screens: bool,
     /// Only with a bar on every screen.
     pub apps_on: AppsOn,
@@ -216,6 +218,32 @@ pub struct Bar {
 }
 
 impl Bar {
+    pub fn island_visible(&self, island: Island) -> bool {
+        self.order.contains(&island) && !self.hidden_islands.contains(&island)
+    }
+    pub fn show_island(&mut self, island: Island) {
+        if !self.order.contains(&island) {
+            self.order.push(island);
+        }
+        self.hidden_islands.retain(|i| *i != island);
+    }
+    pub fn hide_island(&mut self, island: Island) {
+        if !self.island_visible(island) {
+            return;
+        }
+        if island.fixed() && [Island::Pill, Island::Apps, Island::Status].into_iter().filter(|i| self.island_visible(*i)).count() <= 1 {
+            return;
+        }
+        self.hidden_islands.push(island);
+    }
+    pub fn move_island(&mut self, island: Island, direction: i32) {
+        if let Some(at) = self.order.iter().position(|i| *i == island) {
+            let to = at as i32 + direction;
+            if (0..self.order.len() as i32).contains(&to) {
+                self.order.swap(at, to as usize);
+            }
+        }
+    }
     pub fn toggle_tray_pin(&mut self, key: &str) {
         if self.tray_pins.iter().any(|k| k == key) {
             self.tray_pins.retain(|k| k != key);
@@ -351,6 +379,7 @@ impl Default for Bar {
             edge: Edge::Bottom,
             rail_margin: 2.0,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
+            hidden_islands: vec![],
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
@@ -465,6 +494,11 @@ impl Config {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);
             }
         }
+        let mut hidden = std::collections::HashSet::new();
+        self.bar.hidden_islands.retain(|i| self.bar.order.contains(i) && hidden.insert(*i));
+        if [Island::Pill, Island::Apps, Island::Status].into_iter().all(|i| !self.bar.island_visible(i)) {
+            self.bar.hidden_islands.retain(|i| *i != Island::Pill);
+        }
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
         self.bar.rail_margin = if self.bar.rail_margin.is_finite() { self.bar.rail_margin.clamp(Bar::RAIL_MARGIN_MIN, Bar::RAIL_MARGIN_MAX).round() } else { 2.0 };
@@ -491,6 +525,35 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn island_visibility_and_order_survive_a_round_trip() {
+        let mut c = Config::default();
+        c.bar.show_island(Island::Github);
+        c.bar.move_island(Island::Github, -1);
+        assert_eq!(c.bar.order[c.bar.order.len() - 2], Island::Github);
+        c.bar.hide_island(Island::Github);
+        c.bar.hide_island(Island::Apps);
+        c.bar.hide_island(Island::Status);
+        c.bar.hide_island(Island::Pill);
+        assert!(c.bar.island_visible(Island::Pill), "the last core island must remain");
+        assert!(!c.bar.island_visible(Island::Apps));
+        assert!(!c.bar.island_visible(Island::Github));
+        let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
+        assert_eq!(saved.bar, c.bar);
+        c.bar.show_island(Island::Apps);
+        assert!(c.bar.island_visible(Island::Apps));
+        c.bar.hide_island(Island::Pill);
+        assert!(c.bar.island_visible(Island::Apps));
+        assert!(!c.bar.island_visible(Island::Pill));
+    }
+    #[test]
+    fn invalid_hidden_islands_recover_a_core_island() {
+        let c = Config::parse("[bar]\nhidden_islands = [\"pill\", \"apps\", \"status\", \"apps\"]\n");
+        assert!(c.bar.island_visible(Island::Pill));
+        assert!(!c.bar.island_visible(Island::Apps));
+        assert!(!c.bar.island_visible(Island::Status));
+        assert_eq!(c.bar.hidden_islands.len(), 2);
+    }
     #[test]
     fn rail_margin_defaults_to_two_and_stays_in_range() {
         assert_eq!(Config::parse("[bar]\nedge = \"left\"\n").bar.rail_margin, 2.0);
