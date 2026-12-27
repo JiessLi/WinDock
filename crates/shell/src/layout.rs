@@ -12,7 +12,10 @@ pub const GAP: f32 = 8.0;
 pub const MARGIN: f32 = 8.0;
 /// The strip kept free for the bar.
 pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
-pub const VSTRIP: f32 = STRIP;
+/// Screen-edge reservation for the vertical bar, including its configurable inset.
+pub fn vertical_strip(st: &State) -> f32 {
+    bar::RAIL_W + st.cfg.bar.rail_margin + 4.0
+}
 
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
@@ -102,7 +105,8 @@ fn vertical_islands(st: &State, ctx: &mut Ctx) -> Vec<(Island, Rect)> {
         items.retain(|i| *i != out);
     }
     let total = items.iter().map(|i| bar::rail_height(st, *i, ctx.apps, n)).sum::<f32>() + GAP * items.len().saturating_sub(1) as f32;
-    let x = if st.cfg.bar.edge == Edge::Left { MARGIN } else { ctx.w - MARGIN - bar::RAIL_W };
+    let margin = st.cfg.bar.rail_margin;
+    let x = if st.cfg.bar.edge == Edge::Left { margin } else { ctx.w - margin - bar::RAIL_W };
     let mut y = ((ctx.h - total) / 2.0).max(MARGIN).round();
     items.into_iter().map(|i| {
         let h = bar::rail_height(st, i, ctx.apps, n);
@@ -137,16 +141,17 @@ pub fn above(st: &State, ctx: Ctx, from: Rect, s: (f32, f32), gap: f32) -> Rect 
     rect(x, y.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
 }
 fn beside(st: &State, ctx: Ctx, from: Rect, size: (f32, f32), gap: f32) -> Rect {
-    let w = size.0.min((ctx.w - VSTRIP - MARGIN).max(1.0));
+    let strip = vertical_strip(st);
+    let w = size.0.min((ctx.w - strip - MARGIN).max(1.0));
     let h = size.1.min((ctx.h - MARGIN * 2.0).max(1.0));
-    let x = if st.cfg.bar.edge == Edge::Left { from.right().max(VSTRIP) + gap } else { from.x.min(ctx.w - VSTRIP) - gap - w };
+    let x = if st.cfg.bar.edge == Edge::Left { from.right().max(strip) + gap } else { from.x.min(ctx.w - strip) - gap - w };
     rect(x.clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN)),
          (from.cy() - h / 2.0).clamp(MARGIN, (ctx.h - h - MARGIN).max(MARGIN)), w, h)
 }
 
 /// A menu at a point: beside the pointer, or next to the bar, never off the screen.
 pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
-    if st.cfg.bar.edge.vertical() && (if st.cfg.bar.edge == Edge::Left { x < VSTRIP } else { x > ctx.w - VSTRIP }) {
+    if st.cfg.bar.edge.vertical() && (if st.cfg.bar.edge == Edge::Left { x < vertical_strip(st) } else { x > ctx.w - vertical_strip(st) }) {
         return beside(st, ctx, rect(x, y, 0.0, 0.0), s, 4.0);
     }
     let bottom = st.cfg.bar.edge == Edge::Bottom;
@@ -270,6 +275,25 @@ mod tests {
                     assert!(r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h, "{edge:?} {r:?}");
                     let panel = popover(&st, ctx, r, (400.0, 500.0));
                     assert!(panel.x >= MARGIN && panel.right() <= w - MARGIN && panel.y >= MARGIN && panel.bottom() <= h - MARGIN);
+                    if edge == Edge::Left { assert!(panel.x > r.right()); } else { assert!(panel.right() < r.x); }
+                }
+            }
+        }
+    }
+    #[test]
+    fn rail_margin_moves_both_edges_and_the_reserved_strip() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        for margin in [0.0, 2.0, 8.0, 24.0] {
+            st.cfg.bar.rail_margin = margin;
+            assert_eq!(vertical_strip(&st), bar::RAIL_W + margin + 4.0);
+            for edge in [Edge::Left, Edge::Right] {
+                st.cfg.bar.edge = edge;
+                let rail = islands(&st, &sh, &mut ctx, None);
+                for (_, r) in rail {
+                    let distance = if edge == Edge::Left { r.x } else { ctx.w - r.right() };
+                    assert_eq!(distance, margin);
+                    let panel = beside(&st, ctx, r, (400.0, 500.0), 10.0);
                     if edge == Edge::Left { assert!(panel.x > r.right()); } else { assert!(panel.right() < r.x); }
                 }
             }

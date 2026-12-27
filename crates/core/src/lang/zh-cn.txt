@@ -290,6 +290,7 @@ Scroll long titles = 滚动显示长标题
 Colour from the album cover = 从专辑封面提取颜色
 Animation effects are switched off in Windows, so everything appears at once here too. = Windows 已关闭动画效果，Smooth 也将直接显示内容。
 Place on the screen = 屏幕位置
+Distance from edge = 距屏幕边缘
 Bottom = 底部
 Top = 顶部
 Left = 左侧

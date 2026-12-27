@@ -2136,6 +2136,9 @@ impl App {
             if let Some(p) = open {
                 self.open(p.what, Some(p.monitor), None);
             }
+        } else if was.bar.rail_margin != now.bar.rail_margin && now.bar.edge.vertical() {
+            // The slider moves the rail without rebuilding windows or losing the pointer.
+            self.reserve();
         }
         let g = |c: &Config| {
             let g = &c.general;

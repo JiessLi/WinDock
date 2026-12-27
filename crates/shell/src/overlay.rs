@@ -287,7 +287,7 @@ impl Overlay {
             self.strip_at = None;
             return;
         }
-        let width = ((if st.cfg.bar.edge.vertical() { layout::VSTRIP } else { layout::STRIP }) * self.scale).round() as i32;
+        let width = ((if st.cfg.bar.edge.vertical() { layout::vertical_strip(st) } else { layout::STRIP }) * self.scale).round() as i32;
         self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, st.cfg.bar.edge, width);
         self.strip_at = Some(Instant::now());
     }
@@ -296,14 +296,15 @@ impl Overlay {
         if self.strip.is_none() || self.strip_at.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
             return;
         }
-        let width = ((if st.cfg.bar.edge.vertical() { layout::VSTRIP } else { layout::STRIP }) * self.scale).round() as i32;
+        let width = ((if st.cfg.bar.edge.vertical() { layout::vertical_strip(st) } else { layout::STRIP }) * self.scale).round() as i32;
         if smooth_platform::taskbar::work_area(self.m.id).is_some_and(|w| smooth_platform::taskbar::strip_uncovered(w, &self.m, st.cfg.bar.edge, width)) {
             self.reserve(st, true);
         }
     }
     /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
-        let (m, h) = (&self.m, ((layout::STRIP + 4.0 - layout::MARGIN) * self.scale).round() as i32);
+        let depth = if st.cfg.bar.edge.vertical() { layout::vertical_strip(st) } else { layout::STRIP + 4.0 - layout::MARGIN };
+        let (m, h) = (&self.m, (depth * self.scale).round() as i32);
         match st.cfg.bar.edge {
             Edge::Bottom => (m.x, m.y + m.h - h, m.x + m.w, m.y + m.h),
             Edge::Top => (m.x, m.y, m.x + m.w, m.y + h),

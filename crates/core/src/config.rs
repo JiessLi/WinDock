@@ -189,6 +189,8 @@ pub struct Look {
 #[serde(default)]
 pub struct Bar {
     pub edge: Edge,
+    /// Distance of the left/right rail from the screen edge, in logical pixels.
+    pub rail_margin: f32,
     pub order: Vec<Island>,
     pub all_screens: bool,
     /// Only with a bar on every screen.
@@ -228,6 +230,8 @@ impl Bar {
 }
 
 impl Bar {
+    pub const RAIL_MARGIN_MIN: f32 = 0.0;
+    pub const RAIL_MARGIN_MAX: f32 = 24.0;
     pub const ICON_SIZE_MIN: f32 = 16.0;
     pub const ICON_SIZE_MAX: f32 = 32.0;
 }
@@ -345,6 +349,7 @@ impl Default for Bar {
         use Island::*;
         Self {
             edge: Edge::Bottom,
+            rail_margin: 2.0,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
             all_screens: true,
             apps_on: AppsOn::Everywhere,
@@ -462,6 +467,7 @@ impl Config {
         }
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
+        self.bar.rail_margin = if self.bar.rail_margin.is_finite() { self.bar.rail_margin.clamp(Bar::RAIL_MARGIN_MIN, Bar::RAIL_MARGIN_MAX).round() } else { 2.0 };
         if !matches!(self.look.accent.as_str(), "" | "windows") && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();
         }
@@ -485,6 +491,16 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rail_margin_defaults_to_two_and_stays_in_range() {
+        assert_eq!(Config::parse("[bar]\nedge = \"left\"\n").bar.rail_margin, 2.0);
+        assert_eq!(Config::parse("[bar]\nrail_margin = 8.0\n").bar.rail_margin, 8.0);
+        assert_eq!(Config::parse("[bar]\nrail_margin = -10.0\n").bar.rail_margin, Bar::RAIL_MARGIN_MIN);
+        assert_eq!(Config::parse("[bar]\nrail_margin = 100.0\n").bar.rail_margin, Bar::RAIL_MARGIN_MAX);
+        let mut c = Config::default();
+        c.bar.rail_margin = 17.0;
+        assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()).bar.rail_margin, 17.0);
+    }
     #[test]
     fn all_bar_edges_survive_the_config_round_trip() {
         for edge in Edge::ALL {

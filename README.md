@@ -19,7 +19,8 @@ written in Rust, drawn by the compositor that Windows itself uses. No browser en
 activity, screen time, wallpaper. Drag islands and apps to reorder them. Icons grow under the pointer, windows show live
 previews that can be dragged to where the window should go, a program that wants you turns amber. It appears on every
 screen, at the bottom or at the top, and always in the middle, whatever is on it. A left or right rail arranges the same islands vertically at the height of the horizontal pill: single-control islands
-are circular, while apps, status and groups of tray icons stack down the rail. Its panels open into the screen. On short screens, extra apps go into More apps and optional islands yield when space runs out.
+are circular, while apps, status and groups of tray icons stack down the rail. Its panels open into the screen. The rail
+sits 2 logical pixels from the edge by default; adjust this under *Settings → Bar → Distance from edge*. On short screens, extra apps go into More apps and optional islands yield when space runs out.
 Drag-to-reorder and icon magnification remain available only on horizontal bars. It can hide by itself, always or only
 while a window reaches it: touch the edge of the screen and it comes out from under the pointer, spreading to both
 sides.
