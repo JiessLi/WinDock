@@ -139,10 +139,19 @@ fn draw_rail(ui: &mut Ui, i: Island) {
                 s.drag = Some(t.id.clone());
                 s.pic = s.drag.clone();
                 let key = st.cfg.bar.icons.get(&t.id).unwrap_or(&t.id);
-                let draw = match st.icon(key) { Some(b) => Drawn::Icon(b, 1.0), None => Drawn::Letter(name) };
+                let draw = match st.icon(key) {
+                    Some(b) => Drawn::Icon(b, 1.0),
+                    None => Drawn::Letter(name),
+                };
                 ui.out.sprites.push(Sprite { key: t.id.clone(), r: r.center(icon, icon), draw, magnify: false });
                 if !t.windows.is_empty() {
-                    let col = if st.alert(t) { c.warn } else if t.windows.contains(&st.active) { c.accent } else { c.faint };
+                    let col = if st.alert(t) {
+                        c.warn
+                    } else if t.windows.contains(&st.active) {
+                        c.accent
+                    } else {
+                        c.faint
+                    };
                     let x = if st.cfg.bar.edge == smooth_core::config::Edge::Left { 2.0 } else { a.w - 5.0 };
                     ui.p.fill(rect(x, r.cy() - 7.0, 3.0, 14.0), 1.5, col);
                 }
@@ -190,8 +199,12 @@ fn draw_rail(ui: &mut Ui, i: Island) {
         }
         Island::Pill => {
             let glyph = match st.pill() {
-                Pill::Shot => g::CAMERA, Pill::Toast => g::BELL, Pill::Code => g::COPY,
-                Pill::Media => g::PLAY, Pill::Agents => g::BOLT, _ => g::HOME,
+                Pill::Shot => g::CAMERA,
+                Pill::Toast => g::BELL,
+                Pill::Code => g::COPY,
+                Pill::Media => g::PLAY,
+                Pill::Agents => g::BOLT,
+                _ => g::HOME,
             };
             ui.p.icon(glyph, a, 20.0, c.text);
             if st.pill() != Pill::Idle {
@@ -201,11 +214,11 @@ fn draw_rail(ui: &mut Ui, i: Island) {
         Island::ShowDesktop => ui.p.icon(g::SCREEN, a, 18.0, c.text),
         _ => {
             let (glyph, progress) = match i {
-                Island::Memory => (g::MEMORY, (st.stats.mem_total > 0).then(|| st.stats.mem_used as f32 / st.stats.mem_total as f32)),
+                Island::Memory => (g::MEMORY, if st.stats.mem_total > 0 { Some(st.stats.mem_used as f32 / st.stats.mem_total as f32) } else { None }),
                 Island::Cpu => (g::CPU, Some(st.stats.cpu)),
                 Island::Disk => {
                     let disk = st.stats.disks.first().cloned().unwrap_or_default();
-                    (g::DISK, (disk.total > 0).then(|| if st.cfg.bar.disk == DiskShows::Free { 1.0 - disk.free as f32 / disk.total as f32 } else { disk.busy }))
+                    (g::DISK, if disk.total > 0 { Some(if st.cfg.bar.disk == DiskShows::Free { 1.0 - disk.free as f32 / disk.total as f32 } else { disk.busy }) } else { None })
                 }
                 Island::Network => (g::NETWORK, None),
                 Island::Ai => (g::BOLT, on_bar(st).next().map(|(_, w)| st.cfg.ai.shown(w.used / 100.0))),
@@ -213,7 +226,10 @@ fn draw_rail(ui: &mut Ui, i: Island) {
                 Island::ScreenTime => (g::CLOCK, None),
                 Island::Wallpaper => {
                     let r = a.center(28.0, 28.0);
-                    match &st.wallpaper { Some(b) => ui.p.image(b, r, 10.0, 1.0), None => ui.p.fill(r, 10.0, c.track) };
+                    match &st.wallpaper {
+                        Some(b) => ui.p.image(b, r, 10.0, 1.0),
+                        None => ui.p.fill(r, 10.0, c.track),
+                    };
                     return;
                 }
                 _ => return,
