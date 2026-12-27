@@ -7,7 +7,7 @@ use smooth_core::config::Edge;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -18,6 +18,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 fn note() -> PathBuf {
     data_dir().join("taskbar.txt")
+}
+fn work_note() -> PathBuf {
+    data_dir().join("workarea.txt")
 }
 
 /// Explorer's taskbars. The tray host of this app has the same class name and must not be touched.
@@ -130,6 +133,113 @@ static RETURNED: AtomicBool = AtomicBool::new(false);
 pub fn hidden() -> bool {
     note().exists()
 }
+
+type WorkRect = (i32, i32, i32, i32);
+
+/// The work area WinDock wants on the primary screen while it replaces the native taskbar.
+/// This is kept apart from the callback queue so a redraw can update it without waiting for Explorer.
+fn work_target() -> &'static Mutex<Option<WorkRect>> {
+    static TARGET: OnceLock<Mutex<Option<WorkRect>>> = OnceLock::new();
+    TARGET.get_or_init(|| Mutex::new(None))
+}
+fn parse_work(s: &str) -> Option<WorkRect> {
+    let v: Vec<i32> = s.split_whitespace().filter_map(|n| n.parse().ok()).collect();
+    if v.len() == 4 && v[2] > v[0] && v[3] > v[1] {
+        Some((v[0], v[1], v[2], v[3]))
+    } else {
+        None
+    }
+}
+fn primary_work_area() -> Option<WorkRect> {
+    let mut r = RECT::default();
+    unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut r as *mut _ as *mut core::ffi::c_void), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) }.ok()?;
+    Some((r.left, r.top, r.right, r.bottom))
+}
+fn set_primary_work_area((left, top, right, bottom): WorkRect) -> bool {
+    let mut r = RECT { left, top, right, bottom };
+    // SPIF_SENDCHANGE makes Explorer immediately restore the hidden taskbar's strip on Windows 11.
+    // Apply the rectangle quietly, then tell ordinary windows ourselves.
+    unsafe { SystemParametersInfoW(SPI_SETWORKAREA, 0, Some(&mut r as *mut _ as *mut core::ffi::c_void), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) }.is_ok()
+}
+unsafe extern "system" fn notify_window(h: HWND, l: LPARAM) -> BOOL {
+    if !unsafe { IsWindowVisible(h).as_bool() } {
+        return BOOL(1);
+    }
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    if pid == unsafe { GetCurrentProcessId() } {
+        return BOOL(1);
+    }
+    let mut buf = [0u16; 64];
+    let n = unsafe { GetClassNameW(h, &mut buf) }.max(0) as usize;
+    let class = String::from_utf16_lossy(&buf[..n]);
+    if matches!(class.as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "Progman" | "WorkerW" | "WinDockShell" | "WinDockShellHost") {
+        return BOOL(1);
+    }
+    let mut result = 0usize;
+    unsafe {
+        let _ = SendMessageTimeoutW(h, WM_SETTINGCHANGE, WPARAM(SPI_SETWORKAREA.0 as usize), l, SMTO_ABORTIFHUNG, 80, Some(&mut result));
+    }
+    BOOL(1)
+}
+fn notify_work_area() {
+    let text = w!("WorkArea");
+    unsafe {
+        let _ = EnumWindows(Some(notify_window), LPARAM(text.0 as isize));
+    }
+}
+fn apply_work_area() {
+    if RETURNED.load(SeqCst) || !hidden() {
+        return;
+    }
+    let target = *work_target().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(target) = target else { return };
+    let Some(current) = primary_work_area() else { return };
+    if current == target {
+        return;
+    }
+    if !work_note().exists() {
+        let text = format!("{} {} {} {}\n", current.0, current.1, current.2, current.3);
+        if smooth_core::store::write_atomic(&work_note(), text.as_bytes()).is_err() {
+            return;
+        }
+    }
+    if set_primary_work_area(target) {
+        notify_work_area();
+    }
+}
+fn restore_work_area() {
+    let Ok(text) = std::fs::read_to_string(work_note()) else { return };
+    let Some(rect) = parse_work(&text) else {
+        let _ = std::fs::remove_file(work_note());
+        return;
+    };
+    if set_primary_work_area(rect) {
+        notify_work_area();
+        let _ = std::fs::remove_file(work_note());
+    }
+}
+/// Set the wanted primary-screen work area, or `None` to hand Windows's own back.
+pub fn plan_work_area(target: Option<WorkRect>) {
+    *work_target().lock().unwrap_or_else(|e| e.into_inner()) = target;
+    ask(move || {
+        if target.is_some() {
+            apply_work_area();
+        } else {
+            restore_work_area();
+        }
+    });
+}
+/// Re-assert the work area if Explorer or a display change put the old reservation back.
+pub fn check_work_area() {
+    ask(|| {
+        let active = work_target().lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        if active {
+            apply_work_area();
+        }
+    });
+}
+
 pub fn hide() {
     ask(|| {
         let state = (!hidden()).then(|| unsafe { SHAppBarMessage(ABM_GETSTATE, &mut data(HWND::default())) } as u32);
@@ -164,6 +274,7 @@ pub fn cover_again() {
         if !RETURNED.load(SeqCst) && hidden() {
             set_state(ABS_AUTOHIDE);
             cover();
+            apply_work_area();
         }
     });
 }
@@ -176,13 +287,18 @@ pub fn give_back(time: Duration) {
 }
 /// Put everything back. Safe to call at any time, from any process, but it waits for Explorer.
 pub fn restore() {
-    let Ok(t) = std::fs::read_to_string(note()) else { return };
+    let taskbar = std::fs::read_to_string(note()).ok();
+    if taskbar.is_none() && !work_note().exists() {
+        return;
+    }
     let bars = explorer_bars();
     if bars.is_empty() {
         // Explorer is not running; it will start with a visible taskbar and the note stays for later.
         return;
     }
     RETURNED.store(true, SeqCst);
+    *work_target().lock().unwrap_or_else(|e| e.into_inner()) = None;
+    restore_work_area();
     let show = || {
         for h in &bars {
             unsafe {
@@ -191,9 +307,11 @@ pub fn restore() {
         }
     };
     show();
-    set_state(t.trim().parse().unwrap_or(ABS_ALWAYSONTOP));
-    // Not before Explorer has answered. If it never does, there still is something for the guard to go by.
-    let _ = std::fs::remove_file(note());
+    if let Some(t) = taskbar {
+        set_state(t.trim().parse().unwrap_or(ABS_ALWAYSONTOP));
+        // Not before Explorer has answered. If it never does, there still is something for the guard to go by.
+        let _ = std::fs::remove_file(note());
+    }
     // Another copy that is still running may have hidden it in the meantime.
     show();
 }
@@ -229,6 +347,17 @@ pub fn strip_rect(m: &crate::util::Monitor, edge: Edge, width: i32) -> RECT {
         Edge::Top => RECT { left: m.x, top: m.y, right: m.x + m.w, bottom: m.y + n },
         Edge::Left => RECT { left: m.x, top: m.y, right: m.x + n, bottom: m.y + m.h },
         Edge::Right => RECT { left: m.x + m.w - n, top: m.y, right: m.x + m.w, bottom: m.y + m.h },
+    }
+}
+
+/// Work area left after reserving `width` at `edge` on a monitor.
+pub fn reserved_work_area(m: &crate::util::Monitor, edge: Edge, width: i32) -> WorkRect {
+    let n = width.max(0);
+    match edge {
+        Edge::Bottom => (m.x, m.y, m.x + m.w, m.y + m.h - n),
+        Edge::Top => (m.x, m.y + n, m.x + m.w, m.y + m.h),
+        Edge::Left => (m.x + n, m.y, m.x + m.w, m.y + m.h),
+        Edge::Right => (m.x, m.y, m.x + m.w - n, m.y + m.h),
     }
 }
 
@@ -323,6 +452,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn reserved_work_area_follows_windocks_own_edge_and_size() {
+        let m = crate::util::Monitor { id: 1, name: String::new(), x: -1920, y: 120, w: 1920, h: 1200, scale: 1.0, primary: false };
+        assert_eq!(reserved_work_area(&m, Edge::Bottom, 58), (-1920, 120, 0, 1262));
+        assert_eq!(reserved_work_area(&m, Edge::Top, 58), (-1920, 178, 0, 1320));
+        assert_eq!(reserved_work_area(&m, Edge::Left, 52), (-1868, 120, 0, 1320));
+        assert_eq!(reserved_work_area(&m, Edge::Right, 52), (-1920, 120, -52, 1320));
+        assert_eq!(parse_work("-1920 120 0 1262\n"), Some((-1920, 120, 0, 1262)));
+        assert_eq!(parse_work("bad"), None);
+        assert_eq!(parse_work("0 0 0 10"), None);
+    }
     #[test]
     fn strip_rect_and_work_area_check_all_edges() {
         let m = crate::util::Monitor { id: 1, name: String::new(), x: -1920, y: 120, w: 1920, h: 1200, scale: 1.0, primary: false };

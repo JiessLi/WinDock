@@ -3,6 +3,14 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use WinDock: what they will notice, in plain words.
 
+## 0.7.1
+
+### Fixed
+
+- When the Windows taskbar is at the top, left or right and WinDock hides it, the screen area it reserved is released on the primary screen. Maximised windows no longer leave an empty strip along that edge.
+- With WinDock auto-hide off, WinDock reserves space using its own bar edge and actual size instead of the hidden Windows taskbar's position or size. With auto-hide on, maximised windows use the whole screen.
+- The saved work area is restored when WinDock exits, crashes, or runs `WinDock --restore`.
+
 ## 0.7.0
 
 ### New

@@ -265,6 +265,7 @@ Start with Windows = Windows ile başlat
 Replace the taskbar = Görev çubuğunun yerini al
 The Windows taskbar hides while this runs = WinDock çalışırken Windows görev çubuğu gizlenir
 Keep space for the bar = Çubuk için yer ayır
+While auto-hide is off, space is reserved for the WinDock bar's actual size. = While auto-hide is off, space is reserved for the WinDock bar's actual size.
 Maximised windows end above it = Büyütülen pencereler çubuğu örtmez
 Step aside for games = Oyunlarda gizlen
 Hides the bar in full-screen games. Win and Alt+Tab follow your shortcut settings = Tam ekran oyunlarda çubuğu gizler. Win ve Alt+Tab, kısayol ayarlarına uyar

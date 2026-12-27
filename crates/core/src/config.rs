@@ -200,8 +200,6 @@ pub struct Bar {
     /// Open panels beside the bar without moving its islands.
     pub floating_panels: bool,
     pub hide: Hide,
-    /// Only while the bar never hides.
-    pub reserve_space: bool,
     /// App icon size in device-independent pixels.
     pub icon_size: f32,
     pub magnify: bool,
@@ -384,7 +382,6 @@ impl Default for Bar {
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
             hide: Hide::Never,
-            reserve_space: true,
             icon_size: 26.0,
             magnify: true,
             middle_click_closes: false,

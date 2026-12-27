@@ -25,7 +25,8 @@ are circular, while apps, status and groups of tray icons stack down the rail. I
 sits 2 logical pixels from the edge by default; adjust this under *Settings → Bar → Distance from edge*. On short screens, extra apps go into More apps and optional islands yield when space runs out.
 Drag-to-reorder and icon magnification remain available only on horizontal bars. It can hide by itself, always or only
 while a window reaches it: touch the edge of the screen and it comes out from under the pointer, spreading to both
-sides.
+sides. With auto-hide off, WinDock reserves space for its own bar at its own edge and size, even when the hidden Windows
+taskbar sits at the top, left or right. With auto-hide on, it releases that space so maximised windows fill the screen.
 
 Hover over a player on the bar to play, pause or skip tracks from its window preview. WinDock shows the controls the
 player offers to Windows when it can match the app to a single media session. Turn off *Settings → Home panel → Music*
