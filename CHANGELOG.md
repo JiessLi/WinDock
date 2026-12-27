@@ -1,7 +1,22 @@
 # Changes
 
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
-those who use Smooth: what they will notice, in plain words.
+those who use WinDock: what they will notice, in plain words.
+
+## 0.7.0
+
+### New
+
+- This fork is now called WinDock. Its settings live in the WinDock data folder and new versions come from the WinDock repository.
+- Put the bar on the left or right edge as a narrow vertical rail. Its width matches the height of the horizontal bar.
+- Change the distance between a vertical rail and the screen edge from Settings → Bar, from 0 to 24 pixels. The default is 2 pixels.
+- Choose which islands appear and drag their rows in Settings → Bar → Islands to arrange the order on every screen edge.
+- Single-control islands are circular in the vertical rail. Network, sound and clock have separate rows, while apps and status stack down the rail.
+
+### Known limitations
+
+- Dragging islands directly on the bar and icon magnification remain available on horizontal bars only.
+- On short or crowded screens, vertical rails still hide optional islands or put extra apps under More apps while space is needed.
 
 ## 0.6.0
 

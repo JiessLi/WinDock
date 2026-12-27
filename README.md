@@ -10,7 +10,7 @@ written in Rust, drawn by the compositor that Windows itself uses. No browser en
 
 WinDock is a GPL-3.0 fork of [Smooth by its original contributors](https://github.com/fursonek/smooth). This fork keeps the original attribution and adds left/right rails and island controls. Its update source is this fork, not the upstream project.
 
-> **State: 0.6, early.** It runs, and it is careful with your taskbar, but it is young, so expect
+> **State: 0.7, early.** It runs, and it is careful with your taskbar, but it is young, so expect
 > rough edges. `WinDock --try` starts it next to the normal taskbar and changes nothing.
 
 <p align="center"><a href="https://discord.gg/ypYdthMUR6"><img src="docs/images/discord.webp" width="100%" alt="Join us on Discord: get help, show your desktop, talk to the people who build it"></a></p>
