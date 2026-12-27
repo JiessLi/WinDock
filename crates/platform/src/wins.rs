@@ -390,7 +390,11 @@ fn is_fullscreen_window(class: &str, style: WINDOW_STYLE, zoomed: bool, r: RECT,
     // screen, but it has taken its frame off.
     let resizable = style.contains(WS_THICKFRAME);
     let maximised = zoomed || style.contains(WS_MAXIMIZE);
-    if maximised && (resizable || style.contains(WS_CAPTION)) || resizable && !style.contains(WS_POPUP) {
+    // Some maximised apps draw their own frame without caption/thickframe but keep the normal
+    // minimise/maximise buttons (SolidWorks, for example). They are regular windows, not games
+    // or full-screen video.
+    let frame_buttons = style.contains(WS_MAXIMIZEBOX) || style.contains(WS_MINIMIZEBOX);
+    if maximised && (resizable || style.contains(WS_CAPTION) || frame_buttons) || resizable && !style.contains(WS_POPUP) {
         return false;
     }
     r.left <= q.left && r.top <= q.top && r.right >= q.right && r.bottom >= q.bottom
@@ -696,6 +700,8 @@ mod tests {
         assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZE, true, over, screen));
         assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_POPUP | WS_THICKFRAME | WS_MAXIMIZE, true, screen, screen));
         assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_THICKFRAME, false, screen, screen));
+        // SolidWorks maximises its custom frame without caption/thickframe, but keeps min/max buttons.
+        assert!(!is_fullscreen_window("Afx:0000000140000000:8:10003:E470F13", WINDOW_STYLE(0x150B8000), true, screen, screen));
         assert!(!is_fullscreen_window("IslandWindow", WS_POPUP, false, screen, screen));
         assert!(!is_fullscreen_window("Windows.UI.Core.CoreWindow", WS_POPUP, false, screen, screen));
     }
